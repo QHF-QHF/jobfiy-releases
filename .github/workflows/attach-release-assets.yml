@@ -1,0 +1,50 @@
+name: Assemble and Publish Release v1.0.2
+
+on:
+  push:
+    branches:
+      - release-chunks-v1.0.2
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    if: contains(github.event.head_commit.message, '[READY_TO_ASSEMBLE]')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: release-chunks-v1.0.2
+
+      - name: Reassemble and verify SHA-256 checksums
+        run: |
+          cat chunks/arm64/part_* > Jobfiy-arm64.apk
+          cat chunks/universal/part_* > Jobfiy-universal.apk
+          echo "df7d6c0bacdce5ef60ddc372e10ce54e7b0c0af299bb372a779ae9ff1ee678a8  Jobfiy-arm64.apk" | sha256sum -c -
+          echo "961c5a10f11b0e0ff074a153cb4253f8e1476b864312e9c667cec8c5938b5d52  Jobfiy-universal.apk" | sha256sum -c -
+
+      - name: Create or update GitHub Release v1.0.2
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          cat << 'EOF' > release_notes.md
+          ## الإصدار الرسمي Jobfiy v1.0.2 (Build 3)
+          - إشعارات فورية للموظف (Push + داخل التطبيق) عند ضغط صاحب عمل أو زائر على زر الاتصال أو مراسلة واتساب.
+          - عداد تفاعلي لزيارات الملف الشخصي ونقرات التواصل يظهر للموظف في صفحته الرئيسية.
+          - تطوير بحث صاحب العمل ليعمل بالطلب دون أي ثقل (صفر لاق) أو باقتراح مبدئي ذكي مبني على نشاط الشركة التجاري، مع دقة العدادات على نتائج البحث الفعلي.
+          - دعم نافذة التحديث الإجباري والتحديث الاختياري عن بُعد، وتكبير شعار التطبيق في شاشة تسجيل الدخول.
+          - إطلاق بوابة الإدارة والتحليلات المركزية الشاملة للمشرفين عبر الويب بجانب لوحة التطبيق.
+          EOF
+          if gh release view v1.0.2 --repo QHF-QHF/jobfiy-releases >/dev/null 2>&1; then
+            gh release upload v1.0.2 Jobfiy-arm64.apk Jobfiy-universal.apk --clobber --repo QHF-QHF/jobfiy-releases
+            gh release edit v1.0.2 --latest --notes-file release_notes.md --repo QHF-QHF/jobfiy-releases
+          else
+            gh release create v1.0.2 Jobfiy-arm64.apk Jobfiy-universal.apk --title "Jobfiy v1.0.2 — إشعارات التواصل المباشر وعداد الزيارات والبحث الذكي" --notes-file release_notes.md --latest --repo QHF-QHF/jobfiy-releases
+          fi
+
+      - name: Delete temporary chunks branch
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          git push origin --delete release-chunks-v1.0.2 || true
